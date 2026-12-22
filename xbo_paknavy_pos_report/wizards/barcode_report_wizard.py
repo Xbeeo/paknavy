@@ -10,57 +10,61 @@ from odoo import fields, models, _
 from odoo.exceptions import ValidationError
 
 
+def _local_to_utc(env, value):
+    # Convert a naive datetime in the user's timezone to naive UTC
+    tz = pytz.timezone(env.user.tz or "UTC")
+    return tz.localize(value).astimezone(pytz.utc).replace(tzinfo=None)
+
+
+def _today_at(env, clock):
+    # Today's date (user's timezone) combined with the given time, in UTC
+    today = datetime.now(pytz.timezone(env.user.tz or "UTC")).date()
+    return _local_to_utc(env, datetime.combine(today, clock))
+
+
 class BarcodeReportWizard(models.TransientModel):
     _name = "barcode.report.wizard"
     _description = "Barcode Report Wizard"
 
-    # ---- Fields ----
-    date_from = fields.Date(string="Date From", required=True, default=fields.Date.context_today)
-    date_to = fields.Date(string="Date To", required=True, default=fields.Date.context_today)
+    date_from = fields.Datetime(string="Date From", required=True,
+                                default=lambda self: _today_at(self.env, time.min))
+    date_to = fields.Datetime(string="Date To", required=True,
+                              default=lambda self: _today_at(self.env, time(23, 59, 59)))
     pos_config_ids = fields.Many2many("pos.config", string="Point of Sale")
-    # Excel file yahan save hogi taake user download kar sake
+    # Generated Excel file, stored so the user can download it
     file_data = fields.Binary(string="File", readonly=True)
-    # Download hone wali file ka naam
+    # Name of the downloaded file
     file_name = fields.Char(string="File Name")
 
     def action_print(self):
-        self.ensure_one()  # sirf aik record par chale, warna error de
+        self.ensure_one()
 
         if self.date_from > self.date_to:
             raise ValidationError(_("Date From cannot be greater than Date To."))
 
-        # ---------- STEP 1: Date range ko UTC me badlo ----------
-        # Odoo database me date_order UTC me hota hai, user ka timezone alag ho sakta hai
-        tz = pytz.timezone(self.env.user.tz or "UTC")
-        start_local = tz.localize(datetime.combine(self.date_from, time.min))
-        end_local = tz.localize(datetime.combine(self.date_to, time.max))
-        start_utc = start_local.astimezone(pytz.utc).replace(tzinfo=None)
-        end_utc = end_local.astimezone(pytz.utc).replace(tzinfo=None)
-
-        # ---------- STEP 2: POS Orders dhundo ----------
+        # Step 1: find the POS orders in the selected datetime range
         order_domain = [
-            ("date_order", ">=", start_utc),
-            ("date_order", "<=", end_utc),
+            ("date_order", ">=", self.date_from),
+            ("date_order", "<=", self.date_to),
             ("state", "in", ["paid", "done"]),
         ]
         if self.pos_config_ids:
-            # agar POS select kiye hain to sirf unhi ka data, warna sab POS ka
             order_domain.append(("config_id", "in", self.pos_config_ids.ids))
         orders = self.env["pos.order"].search(order_domain, order="date_order asc")
 
-        # ---------- STEP 3: Har order ki sirf LOT wali lines nikalo ----------
-        data = []  # har item = (order, [lines])
+        # Step 2: keep only the lines that have a custom code
+        data = []
         for order in orders:
-            lines = order.lines.filtered(lambda l: l.product_id.tracking == "lot")
-            if lines:  # agar order me lot wali koi line hai tabhi report me lo
+            lines = order.lines.filtered(lambda l: l.custom_code)
+            if lines:
                 data.append((order, lines))
 
-        # ---------- STEP 4: Excel file banao ----------
-        output = io.BytesIO()  # memory me khali file
+        # Step 3: create the Excel file in memory
+        output = io.BytesIO()
         workbook = xlsxwriter.Workbook(output, {"in_memory": True})
         sheet = workbook.add_worksheet("Barcode Report")
 
-        navy = "#1F3864"  # image wala dark blue colour
+        navy = "#1F3864"
         title_fmt = workbook.add_format({"bold": True, "font_size": 20, "font_color": "white",
                                          "bg_color": navy, "align": "center", "valign": "vcenter"})
         label_fmt = workbook.add_format({"bold": True})
@@ -75,28 +79,29 @@ class BarcodeReportWizard(models.TransientModel):
         tot_val_fmt = workbook.add_format({"bold": True, "align": "center", "bg_color": "#F0F0F0",
                                            "border": 1, "num_format": "#,##0.00"})
 
-        # column widths: Sr, Date, Customer, Product, Barcode, Qty, Unit Price, Total Price
-        for col, width in enumerate([8, 16, 24, 30, 18, 8, 14, 14]):
+        # Column widths: Sr, Date, Name, Job Position, Product, Barcode, Qty, Unit Price, Total Price
+        for col, width in enumerate([8, 20, 24, 22, 30, 18, 8, 14, 14]):
             sheet.set_column(col, col, width)
 
-        # Title (A se H tak merge)
-        sheet.merge_range(0, 0, 0, 7, "BARCODE REPORT", title_fmt)
+        sheet.merge_range(0, 0, 0, 8, "BARCODE REPORT", title_fmt)
         sheet.set_row(0, 35)
 
-        # Upar ki filter info: Date From, Date To, POS
-        pos_names = ", ".join(self.pos_config_ids.mapped("name")) if self.pos_config_ids else "All POS"
+        # Selected filters, shown in the user's timezone
+        date_from_local = fields.Datetime.context_timestamp(self, self.date_from)
+        date_to_local = fields.Datetime.context_timestamp(self, self.date_to)
+        pos_names = ", ".join(self.pos_config_ids.mapped("name")) or "All POS"
         sheet.write(2, 0, "Date From:", label_fmt)
-        sheet.write(2, 1, str(self.date_from))
+        sheet.write(2, 1, date_from_local.strftime("%d-%b-%Y %H:%M"))
         sheet.write(3, 0, "Date To:", label_fmt)
-        sheet.write(3, 1, str(self.date_to))
+        sheet.write(3, 1, date_to_local.strftime("%d-%b-%Y %H:%M"))
         sheet.write(4, 0, "POS:", label_fmt)
         sheet.write(4, 1, pos_names)
 
-        # Table header (row 6 par)
+        # Table header
         row = 6
-        headers = ["Sr No", "Date", "Customer", "Product", "Barcode", "Qty", "Unit Price", "Total Price"]
-        for col, h in enumerate(headers):
-            sheet.write(row, col, h, head_fmt)
+        headers = ["Sr No", "Date", "Name", "Job Position", "Product", "Barcode", "Qty", "Unit Price", "Total Price"]
+        for col, header in enumerate(headers):
+            sheet.write(row, col, header, head_fmt)
         row += 1
 
         total_qty = 0.0
@@ -104,51 +109,55 @@ class BarcodeReportWizard(models.TransientModel):
 
         # Data rows
         for sr, (order, lines) in enumerate(data, start=1):
-            first = row                      # is order ki pehli row
-            last = row + len(lines) - 1      # is order ki aakhri row
-            # order ki date user ke timezone me
-            order_date = fields.Datetime.context_timestamp(self, order.date_order).strftime("%d-%b-%Y")
+            first = row
+            last = row + len(lines) - 1
+            order_date = fields.Datetime.context_timestamp(
+                self, order.date_order).strftime("%d-%b-%Y %H:%M")
             customer = order.partner_id.name or ""
 
-            # Sr No, Date, Customer: agar 1 se zyada lines hain to cells merge karo (image jaisa)
-            for col, val in enumerate([sr, order_date, customer]):
-                if last > first:
-                    sheet.merge_range(first, col, last, col, val, cell_fmt)
-                else:
-                    sheet.write(first, col, val, cell_fmt)
+            # Find the employee linked to this customer, if any
+            employee = self.env["hr.employee"]
+            if order.partner_id:
+                employee = employee.sudo().search([
+                    "|",
+                    ("work_contact_id", "=", order.partner_id.id),
+                    ("user_id.partner_id", "=", order.partner_id.id),
+                ], limit=1)
+            job_position = employee.job_id.name or ""
 
-            # Har line ki apni row
+            # Merge Sr No, Date, Name and Job Position when the order has several lines
+            for col, value in enumerate([sr, order_date, customer, job_position]):
+                if last > first:
+                    sheet.merge_range(first, col, last, col, value, cell_fmt)
+                else:
+                    sheet.write(first, col, value, cell_fmt)
+
             for line in lines:
-                line_total = line.price_subtotal_incl  # tax samet total
-                lot_names = ", ".join(line.pack_lot_ids.mapped("lot_name"))  # pehle POS line ke lots lo
-                if not lot_names:  # agar POS line par lot nahi mila to
-                    move_lines = line.order_id.picking_ids.move_line_ids.filtered(  # order ki delivery ki stock lines
-                        lambda ml: ml.product_id == line.product_id and ml.lot_id
-                        # isi product ki wo lines jin par lot ho
-                    )
-                    lot_names = ", ".join(move_lines.mapped("lot_id.name"))
-                sheet.write(row, 3, line.product_id.display_name, left_fmt)
-                sheet.write(row, 4, lot_names, cell_fmt)
-                sheet.write(row, 5, line.qty, cell_fmt)
-                sheet.write(row, 6, line.price_unit, money_fmt)
-                sheet.write(row, 7, line_total, money_fmt)
+                line_total = line.price_subtotal_incl  # tax included
+                sheet.write(row, 4, line.product_id.display_name, left_fmt)
+                sheet.write(row, 5, line.custom_code, cell_fmt)
+                sheet.write(row, 6, line.qty, cell_fmt)
+                sheet.write(row, 7, line.price_unit, money_fmt)
+                sheet.write(row, 8, line_total, money_fmt)
                 total_qty += line.qty
                 total_price += line_total
                 row += 1
 
-        # Totals (neeche, Unit Price aur Total Price columns me)
+        # Totals
         row += 1
-        sheet.write(row, 6, "Total Qty", tot_lbl_fmt)
-        sheet.write(row, 7, total_qty, tot_val_fmt)
-        sheet.write(row + 1, 6, "Total Price", tot_lbl_fmt)
-        sheet.write(row + 1, 7, total_price, tot_val_fmt)
+        sheet.write(row, 7, "Total Qty", tot_lbl_fmt)
+        sheet.write(row, 8, total_qty, tot_val_fmt)
+        sheet.write(row + 1, 7, "Total Price", tot_lbl_fmt)
+        sheet.write(row + 1, 8, total_price, tot_val_fmt)
 
-        workbook.close()  # file complete
+        workbook.close()
 
-        # ---------- STEP 5: File wizard me save karke download karwao ----------
+        # Step 4: save the file on the wizard and download it
         self.write({
             "file_data": base64.b64encode(output.getvalue()),
-            "file_name": "Barcode_Report_%s_to_%s.xlsx" % (self.date_from, self.date_to),
+            "file_name": "Barcode_Report_%s_to_%s.xlsx" % (
+                date_from_local.strftime("%Y%m%d_%H%M"),
+                date_to_local.strftime("%Y%m%d_%H%M")),
         })
         return {
             "type": "ir.actions.act_url",

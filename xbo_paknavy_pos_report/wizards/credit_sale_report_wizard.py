@@ -80,7 +80,7 @@ class CreditSaleReportWizard(models.TransientModel):
         sheet.write(2, 9, self.date_to.strftime("%d/%m/%Y"))
 
         headers = ["Sr No.", "Date", "Name", "Job Position", "Total Paid", "Amount Due",
-                   "Item", "Lot No", "Unit Price", "Total Price"]
+                   "Item", "Barcode", "Unit Price", "Total Price"]
 
         row = 4  # yahan se sections shuru
         for sec in sections:
@@ -129,7 +129,7 @@ class CreditSaleReportWizard(models.TransientModel):
                         lot_text = ", ".join(pool[:qty])          # utne hi lots is line ko do
                         del pool[:qty]                            # wo lots list se nikal do, agli line ko na milein
                     sheet.write(row, 6, line.product_id.display_name or line.name, left)
-                    sheet.write(row, 7, lot_text, cell)   # lot number
+                    sheet.write(row, 7, line.custom_code or "", cell)   # lot number
                     sheet.write(row, 8, line.price_unit, num)
                     sheet.write(row, 9, line.price_total, num)
                     row += 1

@@ -44,18 +44,20 @@
                             </strong>
                         </h5>
 
-                        <table class="table table-sm table-bordered"
-                               style="width:100%; table-layout:fixed; border-collapse:collapse;">
+                        <!-- Let the browser size columns based on their content -->
+                        <table class="table table-sm table-bordered" style="width:100%; table-layout:auto;">
                             <thead>
+                                <!-- Header row: column widths adjust automatically to the data -->
                                 <tr style="background-color:#e9ecef;">
-                                    <th style="width:5%;" class="text-center">Sr No.</th>
-                                    <th style="width:16%;">Name</th>
-                                    <th style="width:12%;">Job Position</th>
-                                    <th style="width:12%;" class="text-end">Total Paid</th>
-                                    <th style="width:12%;" class="text-end">Amount Due</th>
-                                    <th style="width:19%;">Item</th>
-                                    <th style="width:12%;" class="text-end">Unit Price</th>
-                                    <th style="width:12%;" class="text-end">Total Price</th>
+                                    <th class="text-center text-nowrap">Sr No.</th>
+                                    <th>Name</th>
+                                    <th>Job Position</th>
+                                    <th class="text-end text-nowrap">Total Paid</th>
+                                    <th class="text-end text-nowrap">Amount Due</th>
+                                    <th>Item</th>
+                                    <th class="text-nowrap">Barcode</th>
+                                    <th class="text-end text-nowrap">Unit Price</th>
+                                    <th class="text-end text-nowrap">Total Price</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -87,6 +89,9 @@
                                             <td style="text-align:left; padding-left:6px; vertical-align:middle;">
                                                 <span t-out="line.product_id.display_name or line.name"/>
                                             </td>
+                                            <td class="text-center">
+                                                <span t-out="line.custom_code"/>
+                                            </td>
                                             <td class="text-end">
                                                 <span t-out="line.price_unit"
                                                       t-options="{'widget': 'monetary', 'display_currency': move.currency_id}"/>
@@ -100,7 +105,7 @@
                                 </t>
 
                                 <tr style="font-weight:bold; background-color:#dee2e6;">
-                                    <td colspan="7" class="text-start">Total (<span t-out="sec['config'].name"/>)
+                                    <td colspan="8" class="text-start">Total (<span t-out="sec['config'].name or 'All POS'"/>)
                                     </td>
                                     <td class="text-end">
                                         <span t-out="sec['total']"
