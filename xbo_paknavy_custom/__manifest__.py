@@ -14,10 +14,12 @@
 
     'website': 'https://xbeeo.com/',
 
-    "depends": ['base','contacts'],
+    "depends": ['base','contacts','account','sale_management'],
 
     "data": [
+        'views/account_move_views.xml',
         'views/res_partner_views.xml',
+        'views/sale_order_views.xml',
     ],
 
 

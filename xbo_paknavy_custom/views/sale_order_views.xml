@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="view_order_form_custom_code" model="ir.ui.view">
+        <field name="name">sale.order.form.custom.code</field>
+        <field name="model">sale.order</field>
+        <field name="inherit_id" ref="sale.view_order_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_template_id']" position="after">
+                <!-- Hidden helper field used by the conditions below -->
+                <field name="is_code" column_invisible="1"/>
+                <!-- Visible and required only for products with Is Code -->
+                <field name="custom_code"
+                       invisible="not is_code"
+                       required="is_code"/>
+            </xpath>
+            <!-- Lock the quantity for coded products -->
+            <xpath expr="//field[@name='order_line']/list/field[@name='product_uom_qty']" position="attributes">
+                <attribute name="readonly">is_downpayment or is_code</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>
