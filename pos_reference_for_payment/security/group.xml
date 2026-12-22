@@ -1,0 +1,5 @@
+<odoo>
+    <record id="group_pos_opening_control" model="res.groups">
+        <field name="name">POS Opening Control</field>
+    </record>
+</odoo>

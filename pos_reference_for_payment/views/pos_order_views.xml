@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <odoo>
-<!--    Inherited form view of pos order in order to add a new field for user
-        input for payment reference.-->
+    <!--    Inherited form view of pos order in order to add a new field for user
+            input for payment reference.-->
     <record id="view_pos_pos_form" model="ir.ui.view">
         <field name="name">pos.order.view.form.inherit.pos.reference.for.payment</field>
         <field name="model">pos.order</field>
@@ -10,6 +10,17 @@
             <xpath expr="//field[@name='payment_ids']//list//field[@name='payment_method_id']" position="after">
                 <field name="user_payment_reference"/>
             </xpath>
+        </field>
+    </record>
+    <record id="view_pos_order_filter_inherit_payment_ref" model="ir.ui.view">
+        <field name="name">pos.order.search.payment.ref</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_filter"/>
+        <field name="arch" type="xml">
+            <search position="inside">
+                <field name="payment_ids" string="Payment Reference"
+                       filter_domain="[('payment_ids.user_payment_reference', 'ilike', self)]"/>
+            </search>
         </field>
     </record>
 </odoo>

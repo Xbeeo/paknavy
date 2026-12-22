@@ -45,3 +45,14 @@ class PosOrder(models.Model):
         res = super(PosOrder, self)._payment_fields(order, ui_paymentline)
         res['user_payment_reference'] = ui_paymentline.get('user_payment_reference')
         return res
+
+
+class PosOrderInvoiceCustomCode(models.Model):
+    _inherit = 'pos.order'
+
+    def _get_invoice_lines_values(self, line_values, pos_line, move_type):
+        # Get the standard invoice line values from Odoo
+        values = super()._get_invoice_lines_values(line_values, pos_line, move_type)
+        # Copy the custom code to the invoice line
+        values['custom_code'] = pos_line.custom_code
+        return values

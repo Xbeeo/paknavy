@@ -21,7 +21,7 @@
 ################################################################################
 {
     'name': 'POS Reference for Payment',
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.2.0',
     'category': 'Point of Sale',
     'summary':"""This module will help you to add reference for payment
     manually from payment screen.""",
@@ -34,16 +34,23 @@
     'website': "https://www.cybrosys.com",
     'depends': ['point_of_sale'],
     'data': [
+        'security/group.xml',
         'views/res_config_settings_views.xml',
         'views/pos_order_views.xml',
+        'views/pos_config_views.xml',
+        'views/res_users_views.xml',
+        'views/product_template_views.xml',
+        'views/pos_order_line_views.xml',
     ],
     'assets': {
         'point_of_sale._assets_pos': [
-            'pos_reference_for_payment/static/src/model.js',
             'pos_reference_for_payment/static/src/OrderReceipt.js',
             'pos_reference_for_payment/static/src/OrderReceipt.xml',
             'pos_reference_for_payment/static/src/PaymentScreen.js',
             'pos_reference_for_payment/static/src/PaymentScreen.xml',
+            'pos_reference_for_payment/static/src/pos_store.js',
+            'pos_reference_for_payment/static/src/pos_order_line.js',
+            'pos_reference_for_payment/static/src/orderline.xml',
         ]
     },
     'images': ['static/description/banner.jpg'],

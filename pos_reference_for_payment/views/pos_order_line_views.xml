@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Show the custom code on backend POS order lines -->
+    <record id="view_pos_pos_form_custom_code" model="ir.ui.view">
+        <field name="name">pos.order.form.custom.code</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='lines']/list/field[@name='product_id']" position="after">
+                <field name="custom_code" readonly="1"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

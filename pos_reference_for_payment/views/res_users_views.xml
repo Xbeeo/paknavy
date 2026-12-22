@@ -1,0 +1,15 @@
+<odoo>
+    <record id="view_users_form_pos_opening_control" model="ir.ui.view">
+        <field name="name">res.users.form.pos.opening.control</field>
+        <field name="model">res.users</field>
+        <field name="inherit_id" ref="base.view_users_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="POS Opening Control" name="pos_opening_control">
+                    <field name="group_ids" widget="many2many_checkboxes"
+                           domain="[('name', '=', 'POS Opening Control')]"/>
+                </page>
+            </xpath>
+        </field>
+    </record>
+</odoo>

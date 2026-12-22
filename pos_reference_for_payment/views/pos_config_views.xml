@@ -1,0 +1,16 @@
+<odoo>
+    <record id="view_pos_config_kanban_opening_control" model="ir.ui.view">
+        <field name="name">pos.config.kanban.opening.control</field>
+        <field name="model">pos.config</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_config_kanban"/>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='open_ui']" position="attributes">
+                <attribute name="groups">pos_reference_for_payment.group_pos_opening_control</attribute>
+            </xpath>
+            <xpath expr="//button[@name='open_existing_session_cb']" position="attributes">
+                <attribute name="t-else"/>
+                <attribute name="t-if">record.current_session_state.raw_value == 'closing_control'</attribute>
+            </xpath>
+        </field>
+    </record>
+</odoo>

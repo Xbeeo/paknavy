@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <!-- Show the custom code under the product in cart and receipt -->
+    <t t-name="pos_reference_for_payment.Orderline" t-inherit="point_of_sale.Orderline" t-inherit-mode="extension">
+        <xpath expr="//ul[hasclass('info-list')]" position="inside">
+            <li t-if="line.custom_code" class="custom-code">
+                Custom Code: <t t-esc="line.custom_code"/>
+            </li>
+        </xpath>
+    </t>
+</templates>
